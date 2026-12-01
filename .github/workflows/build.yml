@@ -15,7 +15,7 @@ jobs:
       - name: Install build deps + b4
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio gcc-aarch64-linux-gnu
           pip3 install --user b4
           echo "$HOME/.local/bin" >> $GITHUB_PATH
 
@@ -43,8 +43,8 @@ jobs:
       - name: Build arm64 kernel + dtbs
         run: |
           cd linux-src
-          make ARCH=arm64 defconfig
-          make ARCH=arm64 -j"$(nproc)" Image.gz dtbs
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- defconfig
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" Image.gz dtbs
           ls -la arch/arm64/boot/Image.gz
           ls -la arch/arm64/boot/dts/qcom/msm8952*.dtb
 
