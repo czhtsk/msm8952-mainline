@@ -51,6 +51,12 @@ jobs:
         run: |
           cd linux-src
           make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- defconfig
+          # make USB configfs gadget built-in (initramfs needs it for USB console)
+          ./scripts/config -e USB_CONFIGFS -e USB_F_ACM -e USB_F_SERIAL \
+            -e USB_F_NCM -e USB_F_RNDIS -e USB_F_ECM -e USB_F_EEM \
+            -e USB_F_MASS_STORAGE -e USB_F_FS
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+          grep -E "USB_CONFIGFS=|USB_GADGET=" .config
           make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" Image.gz dtbs
           ls -la arch/arm64/boot/Image.gz
           ls -la arch/arm64/boot/dts/qcom/msm8952*.dtb
