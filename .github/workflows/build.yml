@@ -25,6 +25,13 @@ jobs:
             20261105-msm8952-initial-support-v8-0-311ae8e8f14b@mainlining.org
           ls -la patches/
 
+      - name: Upload patch sources (dts templates)
+        uses: actions/upload-artifact@v4
+        with:
+          name: msm8952-patches
+          path: patches/
+          if-no-files-found: error
+
       - name: Checkout mainline kernel and apply patches
         run: |
           git clone --depth 1 https://github.com/torvalds/linux.git linux-src
