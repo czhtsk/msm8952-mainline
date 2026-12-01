@@ -50,13 +50,15 @@ jobs:
       - name: Build arm64 kernel + dtbs
         run: |
           cd linux-src
-          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- defconfig
-          # make USB configfs gadget built-in (initramfs needs it for USB console)
+          # pmOS msm8956 config: known-good for msm8952 family (SCM/DRM/fbcon all in)
+          cp ../pmos-msm8956.config .config
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+          # USB configfs gadget built-in (initramfs console has no module dir)
           ./scripts/config -e USB_CONFIGFS -e USB_F_ACM -e USB_F_SERIAL \
             -e USB_F_NCM -e USB_F_RNDIS -e USB_F_ECM -e USB_F_EEM \
             -e USB_F_MASS_STORAGE -e USB_F_FS
           make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
-          grep -E "USB_CONFIGFS=|USB_GADGET=" .config
+          grep -E "USB_CONFIGFS=|USB_GADGET=|QCOM_SCM=|DRM_SIMPLEDRM=|FRAMEBUFFER_CONSOLE=" .config
           make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" Image.gz dtbs
           ls -la arch/arm64/boot/Image.gz
           ls -la arch/arm64/boot/dts/qcom/msm8952*.dtb
