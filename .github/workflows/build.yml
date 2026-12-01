@@ -1,0 +1,58 @@
+name: msm8952-mainline-build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Install build deps + b4
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio
+          pip3 install --user b4
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      - name: Fetch msm8952 patches from lore
+        run: |
+          b4 am -o patches -P '*' \
+            20261105-msm8952-initial-support-v8-0-311ae8e8f14b@mainlining.org
+          ls -la patches/
+
+      - name: Checkout mainline kernel and apply patches
+        run: |
+          git clone --depth 1 https://github.com/torvalds/linux.git linux-src
+          cd linux-src
+          git config user.email "ci@example.com"
+          git config user.name "CI Builder"
+          if ! git am -3 ../patches/*.mbx; then
+            echo "=== APPLY FAILED, showing conflict ==="
+            git am -3 --show-current-patch=diff || true
+            git am --abort || true
+            echo "APPLY_FAILED"
+            exit 1
+          fi
+          git log --oneline -12
+
+      - name: Build arm64 kernel + dtbs
+        run: |
+          cd linux-src
+          make ARCH=arm64 defconfig
+          make ARCH=arm64 -j"$(nproc)" Image.gz dtbs
+          ls -la arch/arm64/boot/Image.gz
+          ls -la arch/arm64/boot/dts/qcom/msm8952*.dtb
+
+      - name: Upload boot artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: msm8952-boot
+          path: |
+            linux-src/arch/arm64/boot/Image.gz
+            linux-src/arch/arm64/boot/dts/qcom/msm8952*.dtb
+          if-no-files-found: error
