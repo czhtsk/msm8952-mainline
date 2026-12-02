@@ -12,54 +12,46 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Install build deps + b4
+      - name: Install build deps (LLVM/clang/lld)
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio gcc-aarch64-linux-gnu
-          pip3 install --user b4
-          echo "$HOME/.local/bin" >> $GITHUB_PATH
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio \
+            clang lld llvm libclang-dev zstd
 
-      - name: Fetch msm8952 patches from lore
+      # Verified recipe from kadir1243 (GM5 Plus / shamrock maintainer).
+      # His postmarketOS APKBUILD builds this exact tree with LLVM=1:
+      #   kernel : https://github.com/msm89x7-mainline/linux  tag v7.1.3-r1
+      #   config : config-generalmobile-shamrock.aarch64
+      #   patch  : msm8952.patch  (228K, shamrock DT + GCC clocks + drivers)
+      - name: Checkout verified kernel tree
         run: |
-          b4 am -o patches -P '*' \
-            20261105-msm8952-initial-support-v8-0-311ae8e8f14b@mainlining.org
-          ls -la patches/
+          git clone --depth 1 --branch v7.1.3-r1 \
+            https://github.com/msm89x7-mainline/linux.git linux-src
+          cd linux-src
+          git log --oneline -3
 
-      - name: Upload patch sources (dts templates)
-        uses: actions/upload-artifact@v4
-        with:
-          name: msm8952-patches
-          path: patches/
-          if-no-files-found: error
-
-      - name: Checkout mainline kernel and apply patches
+      - name: Apply shamrock patch and config
         run: |
-          git clone --depth 1 https://github.com/torvalds/linux.git linux-src
           cd linux-src
           git config user.email "ci@example.com"
           git config user.name "CI Builder"
-          if ! git am -3 ../patches/*.mbx; then
-            echo "=== APPLY FAILED, showing conflict ==="
-            git am -3 --show-current-patch=diff || true
-            git am --abort || true
-            echo "APPLY_FAILED"
-            exit 1
-          fi
-          git log --oneline -12
+          # The tarball in the reference APKBUILD is this exact tag + patch.
+          git apply --whitespace=nowarn ../msm8952.patch || {
+            echo "=== plain apply failed, try 3way ==="
+            git apply --3way --whitespace=nowarn ../msm8952.patch || {
+              echo "=== PATCH_APPLY_FAILED ==="
+              exit 1
+            }
+          }
+          ls -la arch/arm64/boot/dts/qcom/msm8952-generalmobile-shamrock.dts
+          cp ../config-generalmobile-shamrock.aarch64 .config
+          make ARCH=arm64 LLVM=1 olddefconfig
+          grep -E "CONFIG_(DRM_SIMPLEDRM|FRAMEBUFFER_CONSOLE|VT_CONSOLE|USB_GADGET|QCOM_SCM|SERIAL_MSM)=" .config
 
-      - name: Build arm64 kernel + dtbs
+      - name: Build arm64 kernel + dtbs (LLVM)
         run: |
           cd linux-src
-          # pmOS msm8956 config: known-good for msm8952 family (SCM/DRM/fbcon all in)
-          cp ../pmos-msm8956.config .config
-          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
-          # USB configfs gadget built-in (initramfs console has no module dir)
-          ./scripts/config -e USB_CONFIGFS -e USB_F_ACM -e USB_F_SERIAL \
-            -e USB_F_NCM -e USB_F_RNDIS -e USB_F_ECM -e USB_F_EEM \
-            -e USB_F_MASS_STORAGE -e USB_F_FS
-          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
-          grep -E "USB_CONFIGFS=|USB_GADGET=|QCOM_SCM=|DRM_SIMPLEDRM=|FRAMEBUFFER_CONSOLE=" .config
-          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" Image.gz dtbs
+          make ARCH=arm64 LLVM=1 -j"$(nproc)" Image.gz dtbs
           ls -la arch/arm64/boot/Image.gz
           ls -la arch/arm64/boot/dts/qcom/msm8952*.dtb
 
