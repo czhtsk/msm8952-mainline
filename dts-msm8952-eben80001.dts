@@ -88,7 +88,7 @@
 	status = "okay";
 };
 
-&usb {
+&otg {
 	dr_mode = "peripheral";
 	status = "okay";
 };
