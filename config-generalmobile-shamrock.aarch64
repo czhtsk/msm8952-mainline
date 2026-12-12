@@ -5186,7 +5186,7 @@ CONFIG_USB_HSIC_USB3503=y
 # CONFIG_NOP_USB_XCEIV is not set
 # CONFIG_USB_GPIO_VBUS is not set
 # CONFIG_USB_ISP1301 is not set
-# CONFIG_USB_ULPI is not set
+CONFIG_USB_ULPI=y
 # end of USB Physical Layer drivers
 
 CONFIG_USB_GADGET=y
