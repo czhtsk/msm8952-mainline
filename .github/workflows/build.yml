@@ -33,7 +33,7 @@ jobs:
       - name: Apply msm8976 config + EBEN80001 board dts
         run: |
           cd linux-src
-          cp ../config-msm8952-softlock.aarch64 .config
+          cp ../config-msm8952-slim.aarch64 .config
           cp ../dts-msm8952-eben80001.dts arch/arm64/boot/dts/qcom/msm8952-eben80001.dts
           grep -q 'msm8952-eben80001' arch/arm64/boot/dts/qcom/Makefile || echo 'dtb-$(CONFIG_ARCH_QCOM) += msm8952-eben80001.dtb' >> arch/arm64/boot/dts/qcom/Makefile
           make ARCH=arm64 LLVM=1 olddefconfig
