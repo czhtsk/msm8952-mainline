@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// EBEN 80001 white-label tablet: MSM8952 silicon (8x Cortex-A53, dual cluster)
+// on an MSM8976-QRD-derived board (vendor firmware package = msm8976).
+// Skeleton copied from msm8976-longcheer-l9360.dts (verified mainline board),
+// CPU cores corrected from A72 -> A53 per silicon evidence (/proc/cpuinfo part=0xd03 x8).
+
+/dts-v1/;
+
+#include <dt-bindings/leds/common.h>
+
+#include "msm8976.dtsi"
+#include "pm8004.dtsi"
+#include "pm8950.dtsi"
+
+/ {
+	model = "EBEN 80001 (MSM8952 silicon on msm8976-QRD board)";
+	compatible = "qcom,msm8952-eben80001", "qcom,msm8976";
+	chassis-type = "tablet";
+
+	/* Silicon correction: this device is MSM8952 (8x Cortex-A53).
+	   Override the A72 big-cluster cores to A53. */
+	/delete-node/ &cpu4;
+	/delete-node/ &cpu5;
+	/delete-node/ &cpu6;
+	/delete-node/ &cpu7;
+	/delete-node/ &pmu_a72;
+
+	aliases {
+		mmc0 = &sdhc_1; /* SDC1 eMMC slot */
+		mmc1 = &sdhc_2; /* SDC2 SD card slot */
+	};
+
+	chosen {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		/* lk2nd.pass-simplefb will also inject one; this is the fallback with
+		   the real panel geometry (BOE NT35523 WQXGA 1536x2048, 24bpp RGB). */
+		framebuffer0: framebuffer@83200000 {
+			compatible = "simple-framebuffer";
+			reg = <0x0 0x83200000 0x0 (1536 * 2048 * 3)>;
+			width = <1536>;
+			height = <2048>;
+			stride = <(1536 * 3)>;
+			format = "r8g8b8";
+
+			power-domains = <&gcc MDSS_GDSC>;
+
+			clocks = <&gcc GCC_MDSS_AHB_CLK>,
+				 <&gcc GCC_MDSS_AXI_CLK>,
+				 <&gcc GCC_MDSS_VSYNC_CLK>,
+				 <&gcc GCC_MDSS_MDP_CLK>,
+				 <&gcc GCC_MDSS_BYTE0_CLK>,
+				 <&gcc GCC_MDSS_PCLK0_CLK>,
+				 <&gcc GCC_MDSS_ESC0_CLK>;
+		};
+	};
+
+	reserved-memory {
+		/* stock layout from vendor dtb: framebuffer 40MB @0x83000000 */
+		framebuffer@83000000 {
+			reg = <0x0 0x83000000 0x0 0x2800000>;
+			no-map;
+		};
+	};
+
+	vph_pwr: regulator-vph-pwr {
+		compatible = "regulator-fixed";
+		regulator-name = "vph-pwr";
+		regulator-min-microvolt = <3700000>;
+		regulator-max-microvolt = <3700000>;
+		regulator-always-on;
+	};
+};
+
+&sdhc_1 {
+	vmmc-supply = <&pm8950_l8>;
+	vqmmc-supply = <&pm8950_l5>;
+
+	status = "okay";
+};
+
+&sdhc_2 {
+	vmmc-supply = <&pm8950_l11>;
+	vqmmc-supply = <&pm8950_l12>;
+
+	status = "okay";
+};
+
+&usb {
+	dr_mode = "peripheral";
+	status = "okay";
+};
+
+&blsp1_uart2 {
+	status = "okay";
+};
