@@ -1,4 +1,4 @@
-name: msm8952-mainline-build
+name: msm8976-mainline-build
 
 on:
   workflow_dispatch:
@@ -30,36 +30,26 @@ jobs:
           cd linux-src
           git log --oneline -3
 
-      - name: Apply shamrock patch and config
+      - name: Apply msm8976 config (mainline dtb, no downstream patch)
         run: |
           cd linux-src
-          git config user.email "ci@example.com"
-          git config user.name "CI Builder"
-          # The tarball in the reference APKBUILD is this exact tag + patch.
-          git apply --whitespace=nowarn ../msm8952.patch || {
-            echo "=== plain apply failed, try 3way ==="
-            git apply --3way --whitespace=nowarn ../msm8952.patch || {
-              echo "=== PATCH_APPLY_FAILED ==="
-              exit 1
-            }
-          }
-          ls -la arch/arm64/boot/dts/qcom/msm8952-generalmobile-shamrock.dts
-          cp ../config-generalmobile-shamrock.aarch64 .config
+          cp ../config-msm8976.aarch64 .config
           make ARCH=arm64 LLVM=1 olddefconfig
-          grep -E "CONFIG_(DRM_SIMPLEDRM|FRAMEBUFFER_CONSOLE|VT_CONSOLE|USB_GADGET|QCOM_SCM|SERIAL_MSM)=" .config
+          grep -E "CONFIG_(ARCH_QCOM|PINCTRL_MSM8976|DRM_SIMPLEDRM|FRAMEBUFFER_CONSOLE|USB_GADGET|USB_F_RNDIS|USB_ULPI|SERIAL_MSM)=" .config
+          ls -la arch/arm64/boot/dts/qcom/msm8976*.dts
 
       - name: Build arm64 kernel + dtbs (LLVM)
         run: |
           cd linux-src
           make ARCH=arm64 LLVM=1 -j"$(nproc)" Image.gz dtbs
           ls -la arch/arm64/boot/Image.gz
-          ls -la arch/arm64/boot/dts/qcom/msm8952*.dtb
+          ls -la arch/arm64/boot/dts/qcom/msm8976*.dtb
 
       - name: Upload boot artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: msm8952-boot
+          name: msm8976-boot
           path: |
             linux-src/arch/arm64/boot/Image.gz
-            linux-src/arch/arm64/boot/dts/qcom/msm8952*.dtb
+            linux-src/arch/arm64/boot/dts/qcom/msm8976*.dtb
           if-no-files-found: error
