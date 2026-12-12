@@ -19,11 +19,11 @@
 
 	/* Silicon correction: this device is MSM8952 (8x Cortex-A53).
 	   Override the A72 big-cluster cores to A53. */
-	/delete-node/ &cpu4;
-	/delete-node/ &cpu5;
-	/delete-node/ &cpu6;
-	/delete-node/ &cpu7;
-	/delete-node/ &pmu_a72;
+	/delete-node/ cpu4;
+	/delete-node/ cpu5;
+	/delete-node/ cpu6;
+	/delete-node/ cpu7;
+	/delete-node/ pmu_a72;
 
 	aliases {
 		mmc0 = &sdhc_1; /* SDC1 eMMC slot */
