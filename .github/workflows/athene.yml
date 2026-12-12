@@ -1,0 +1,71 @@
+name: msm8952-athene-build
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repo (configs)
+        uses: actions/checkout@v4
+
+      - name: Install deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bc bison flex libssl-dev libelf-dev cpio \
+            clang lld llvm libclang-dev zstd python3
+
+      - name: Clone torvalds/linux @ v7.2-12320 + athene drivers/patches
+        run: |
+          git clone --filter=blob:none --no-checkout https://github.com/torvalds/linux.git linux-src
+          cd linux-src
+          git -c advice.detachedHead=false checkout b6b019a1d9b9
+          cd ..
+          git clone --depth 1 https://github.com/tarracobytes/mainline-msm8952.git athene
+          echo "kernel: $(cd linux-src && git rev-parse --short HEAD)"
+          echo "athene: $(cd athene && git rev-parse --short HEAD)"
+
+      - name: Apply athene patches + drivers + dtb
+        run: |
+          cd linux-src
+          git config user.email ci@example.com
+          git config user.name CI
+          for p in ../athene/patches/*.patch; do
+            git apply --whitespace=nowarn "$p" || git apply --3way --whitespace=nowarn "$p" || { echo "PATCH FAIL $p"; exit 1; }
+          done
+          KSRC=$(pwd) P=../athene bash ../athene/container/setup-tree.sh
+          ls -la drivers/clk/qcom/gcc-msm8952.c drivers/pinctrl/qcom/pinctrl-msm8952.c
+          ls -la arch/arm64/boot/dts/qcom/msm8952.dtsi arch/arm64/boot/dts/qcom/msm8952-motorola-athene.dts
+
+      - name: Build kernel + dtbs
+        run: |
+          cd linux-src
+          # Generate config with athene's proven slimconfig (kernel-size constrained)
+          KSRC=$(pwd) bash ../athene/container/slimconfig.sh
+          # keep gadget/ramoops/serial console + softlockup for our diag
+          ./scripts/config --file .config --enable USB_CONFIGFS --enable USB_F_RNDIS \
+            --enable USB_CHIPIDEA_UDC --enable USB_ULPI --enable PSTORE_RAM \
+            --enable FRAMEBUFFER_CONSOLE --enable DRM_SIMPLEDRM --enable SERIAL_MSM \
+            --enable SOFTLOCKUP_DETECTOR --enable BOOTPARAM_SOFTLOCKUP_PANIC
+          make ARCH=arm64 LLVM=1 olddefconfig
+          echo "=== key config ==="
+          grep -E 'CONFIG_(MSM_GCC_8952|PINCTRL_MSM8952|USB_F_RNDIS|DRM_SIMPLEDRM|FRAMEBUFFER_CONSOLE|SERIAL_MSM|PSTORE_RAM|SOFTLOCKUP_DETECTOR)=' .config || true
+          make ARCH=arm64 LLVM=1 -j$(nproc) Image.gz dtbs
+          ls -la arch/arm64/boot/Image.gz
+          python3 - <<'PY'
+          import struct,gzip
+          d=gzip.open('arch/arm64/boot/Image.gz','rb').read()
+          sz=struct.unpack_from('<Q',d,16)[0]
+          print(f'image_size={sz/1024/1024:.2f} MiB')
+          for s in [b'msm8952_pinctrl',b'msm8952_pinctrl_probe',b'gcc_msm8952',b'usb_f_rndis']:
+              print(f'  {s.decode()}: {d.count(s)}')
+          PY
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: msm8952-athene-boot
+          path: |
+            linux-src/arch/arm64/boot/Image.gz
+            linux-src/arch/arm64/boot/dts/qcom/msm8952*.dtb
+          if-no-files-found: error
