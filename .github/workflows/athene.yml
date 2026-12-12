@@ -39,7 +39,10 @@ jobs:
           done
           echo "=== applied patches ==="
           git log --oneline -3
-          KSRC=$(pwd) P=../athene bash ../athene/container/setup-tree.sh
+          # setup-tree.sh hardcodes P=/work (container path); rewrite to our checkout
+          sed 's|^P=/work|P=../athene|' ../athene/container/setup-tree.sh > /tmp/setup-tree.sh
+          chmod +x /tmp/setup-tree.sh
+          KSRC=$(pwd) bash /tmp/setup-tree.sh
           ls -la drivers/clk/qcom/gcc-msm8952.c drivers/pinctrl/qcom/pinctrl-msm8952.c
           ls -la arch/arm64/boot/dts/qcom/msm8952.dtsi arch/arm64/boot/dts/qcom/msm8952-motorola-athene.dts
 
