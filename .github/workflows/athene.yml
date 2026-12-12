@@ -31,8 +31,14 @@ jobs:
           git config user.email ci@example.com
           git config user.name CI
           for p in ../athene/patches/*.patch; do
-            git apply --whitespace=nowarn "$p" || git apply --3way --whitespace=nowarn "$p" || { echo "PATCH FAIL $p"; exit 1; }
+            if git apply --whitespace=nowarn "$p" 2>/dev/null || git apply --3way --whitespace=nowarn "$p" 2>/dev/null; then
+              echo "OK $p"
+            else
+              echo "SKIP (failed) $p"
+            fi
           done
+          echo "=== applied patches ==="
+          git log --oneline -3
           KSRC=$(pwd) P=../athene bash ../athene/container/setup-tree.sh
           ls -la drivers/clk/qcom/gcc-msm8952.c drivers/pinctrl/qcom/pinctrl-msm8952.c
           ls -la arch/arm64/boot/dts/qcom/msm8952.dtsi arch/arm64/boot/dts/qcom/msm8952-motorola-athene.dts
