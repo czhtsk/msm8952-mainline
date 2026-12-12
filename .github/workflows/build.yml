@@ -30,13 +30,15 @@ jobs:
           cd linux-src
           git log --oneline -3
 
-      - name: Apply msm8976 config (mainline dtb, no downstream patch)
+      - name: Apply msm8976 config + EBEN80001 board dts
         run: |
           cd linux-src
           cp ../config-msm8976.aarch64 .config
+          cp ../dts-msm8952-eben80001.dts arch/arm64/boot/dts/qcom/msm8952-eben80001.dts
+          grep -q 'msm8952-eben80001' arch/arm64/boot/dts/qcom/Makefile || echo 'dtb-$(CONFIG_ARCH_QCOM) += msm8952-eben80001.dtb' >> arch/arm64/boot/dts/qcom/Makefile
           make ARCH=arm64 LLVM=1 olddefconfig
           grep -E "CONFIG_(ARCH_QCOM|PINCTRL_MSM8976|DRM_SIMPLEDRM|FRAMEBUFFER_CONSOLE|USB_GADGET|USB_F_RNDIS|USB_ULPI|SERIAL_MSM)=" .config
-          ls -la arch/arm64/boot/dts/qcom/msm8976*.dts
+          ls -la arch/arm64/boot/dts/qcom/msm8976*.dts arch/arm64/boot/dts/qcom/msm8952-eben80001.dts
 
       - name: Build arm64 kernel + dtbs (LLVM)
         run: |
@@ -52,4 +54,5 @@ jobs:
           path: |
             linux-src/arch/arm64/boot/Image.gz
             linux-src/arch/arm64/boot/dts/qcom/msm8976*.dtb
+            linux-src/arch/arm64/boot/dts/qcom/msm8952-eben80001.dtb
           if-no-files-found: error
